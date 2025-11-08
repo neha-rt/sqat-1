@@ -1,0 +1,402 @@
+openapi: 3.0.0
+info:
+  title: Notification Service API
+  description: E-commerce Notification Service - handles order, payment, and shipment notifications
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@ecommerce.local
+
+servers:
+  - url: http://localhost:5005
+    description: Local development server
+  - url: http://notification-service:5005
+    description: Docker/Kubernetes internal
+
+tags:
+  - name: Notifications
+    description: Notification management endpoints
+  - name: Health
+    description: Health check endpoints
+
+paths:
+  /v1/notifications/order:
+    post:
+      tags:
+        - Notifications
+      summary: Send order notification
+      description: Send email/SMS notification for order events
+      operationId: sendOrderNotification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderNotificationRequest'
+      responses:
+        '201':
+          description: Notification sent successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /v1/notifications/payment:
+    post:
+      tags:
+        - Notifications
+      summary: Send payment notification
+      description: Send email/SMS notification for payment events
+      operationId: sendPaymentNotification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentNotificationRequest'
+      responses:
+        '201':
+          description: Notification sent successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+
+  /v1/notifications/shipment:
+    post:
+      tags:
+        - Notifications
+      summary: Send shipment notification
+      description: Send email/SMS notification for shipment events
+      operationId: sendShipmentNotification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShipmentNotificationRequest'
+      responses:
+        '201':
+          description: Notification sent successfully
+        '400':
+          description: Invalid input
+        '500':
+          description: Internal server error
+
+  /v1/notifications:
+    get:
+      tags:
+        - Notifications
+      summary: Get notifications
+      description: Get paginated list of notifications with optional filters
+      operationId: getNotifications
+      parameters:
+        - name: customer_id
+          in: query
+          schema:
+            type: string
+          description: Filter by customer ID
+        - name: reference_id
+          in: query
+          schema:
+            type: string
+          description: Filter by reference ID (order_id, payment_id, shipment_id)
+        - name: notification_type
+          in: query
+          schema:
+            type: string
+          description: Filter by notification type
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PENDING, SENT, FAILED]
+          description: Filter by status
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+          description: Page number
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 20
+          description: Number of items per page
+      responses:
+        '200':
+          description: List of notifications
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationListResponse'
+
+  /v1/notifications/{notification_id}:
+    get:
+      tags:
+        - Notifications
+      summary: Get notification by ID
+      operationId: getNotificationById
+      parameters:
+        - name: notification_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Notification details
+        '404':
+          description: Notification not found
+        '500':
+          description: Internal server error
+
+  /v1/notifications/stats:
+    get:
+      tags:
+        - Notifications
+      summary: Get notification statistics
+      description: Get aggregated statistics about notifications
+      operationId: getStatistics
+      responses:
+        '200':
+          description: Statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatisticsResponse'
+
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      operationId: health
+      responses:
+        '200':
+          description: Service is healthy
+
+  /ready:
+    get:
+      tags:
+        - Health
+      summary: Readiness check
+      operationId: ready
+      responses:
+        '200':
+          description: Service is ready
+        '503':
+          description: Service is not ready
+
+  /live:
+    get:
+      tags:
+        - Health
+      summary: Liveness check
+      operationId: live
+      responses:
+        '200':
+          description: Service is alive
+
+components:
+  schemas:
+    OrderNotificationRequest:
+      type: object
+      required:
+        - order_id
+        - customer_id
+        - notification_type
+      properties:
+        order_id:
+          type: string
+          example: "ORD001"
+        customer_id:
+          type: string
+          example: "CUST001"
+        email:
+          type: string
+          format: email
+          example: "customer@example.com"
+        phone:
+          type: string
+          example: "+1234567890"
+        notification_type:
+          type: string
+          enum: [ORDER_CONFIRMED, ORDER_CANCELLED, ORDER_UPDATED]
+          example: "ORDER_CONFIRMED"
+        order_details:
+          type: object
+          properties:
+            total:
+              type: number
+              example: 299.99
+            items:
+              type: integer
+              example: 5
+            order_date:
+              type: string
+              format: date-time
+
+    PaymentNotificationRequest:
+      type: object
+      required:
+        - payment_id
+        - order_id
+        - customer_id
+        - notification_type
+      properties:
+        payment_id:
+          type: string
+          example: "PAY001"
+        order_id:
+          type: string
+          example: "ORD001"
+        customer_id:
+          type: string
+          example: "CUST001"
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        notification_type:
+          type: string
+          enum: [PAYMENT_SUCCESS, PAYMENT_FAILED, PAYMENT_REFUNDED]
+        payment_details:
+          type: object
+
+    ShipmentNotificationRequest:
+      type: object
+      required:
+        - shipment_id
+        - order_id
+        - customer_id
+        - notification_type
+      properties:
+        shipment_id:
+          type: string
+          example: "SHIP001"
+        order_id:
+          type: string
+          example: "ORD001"
+        customer_id:
+          type: string
+          example: "CUST001"
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        notification_type:
+          type: string
+          enum: [SHIPMENT_CREATED, SHIPMENT_IN_TRANSIT, SHIPMENT_DELIVERED]
+        shipment_details:
+          type: object
+
+    NotificationLog:
+      type: object
+      properties:
+        notification_id:
+          type: string
+        customer_id:
+          type: string
+        reference_id:
+          type: string
+        reference_type:
+          type: string
+        notification_type:
+          type: string
+        channel:
+          type: string
+        recipient:
+          type: string
+        subject:
+          type: string
+        content:
+          type: string
+        status:
+          type: string
+        error_message:
+          type: string
+        sent_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+        message:
+          type: string
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+
+    NotificationListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            notifications:
+              type: array
+              items:
+                $ref: '#/components/schemas/NotificationLog'
+            pagination:
+              type: object
+
+    StatisticsResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        data:
+          type: object
+          properties:
+            total:
+              type: integer
+            by_status:
+              type: object
+            by_type:
+              type: object
+            by_channel:
+              type: object
